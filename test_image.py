@@ -1,48 +1,77 @@
 import os
 
-os.environ["HF_ENDPOINT"] = (
-    "https://hf-mirror.com"  # 强制让这断 Python 代码也走国内镜像下载
-)
-
+os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
 os.environ["HF_HOME"] = "D:\\HuggingFace_Cache"
 
 import torch
-from diffusers import StableDiffusionPipeline
-from lora_diffusion import patch_pipe, tune_lora_scale
+from pathlib import Path
+from diffusers import StableDiffusionPipeline, DPMSolverMultistepScheduler
+from lora_diffusion import patch_pipe
 
-# 1. 准备你的基础模型和刚刚训练好的 LoRA 路径
-model_id = "runwayml/stable-diffusion-v1-5"
-# ⚠️ 注意：请把下面的文件名换成你 outputs 文件夹里实际生成的文件名！
-lora_path = "./outputs/model8_manhera_object/final_lora.safetensors"
+# --- Config ---
+# model_id = "runwayml/stable-diffusion-v1-5"
+model_id = "hakurei/waifu-diffusion"
+lora_path = "./outputs/model10_waifu_object/final_lora.safetensors"
+output_dir = Path("./generated_images")
+output_dir.mkdir(exist_ok=True)
 
-# 2. 加载基础模型 (并顺手开启 fp16 加快生成速度和节省显存)
-print("正在加载基础模型...")
+# 多组 prompt 用于评测
+# prompts = [
+#     "a photo of <my_concept1> <my_concept2>, masterpiece, best quality",
+#     "<my_concept1> <my_concept2> smiling, masterpiece, best quality, detailed eyes",
+#     "<my_concept1> <my_concept2> standing in a garden, masterpiece, best quality",
+#     "<my_concept1> <my_concept2> sitting on a chair, masterpiece, best quality, 8k",
+#     "a close-up photo of <my_concept1> <my_concept2>, masterpiece, best quality, intricate details",
+#     "<my_concept1> <my_concept2> wearing a school uniform, masterpiece, best quality",
+#     "<my_concept1> <my_concept2> looking at the viewer, masterpiece, best quality, sharp focus",
+#     "<my_concept1> <my_concept2> in a park, beautiful lighting, masterpiece, best quality",
+#     "a portrait of <my_concept1> <my_concept2>, masterpiece, best quality, high resolution",
+#     "<my_concept1> <my_concept2> with a neutral expression, masterpiece, best quality, 8k",
+# ]
+
+prompts = [
+    "1girl, <my_concept1> <my_concept2>, masterpiece, best quality",
+    "1girl, <my_concept1> <my_concept2>, smile, masterpiece, best quality, detailed eyes",
+    "1girl, <my_concept1> <my_concept2>, standing, garden, masterpiece, best quality",
+    "1girl, <my_concept1> <my_concept2>, sitting, chair, masterpiece, best quality",
+    "1girl, <my_concept1> <my_concept2>, close-up, masterpiece, best quality, intricate details",
+    "1girl, <my_concept1> <my_concept2>, school uniform, masterpiece, best quality",
+    "1girl, <my_concept1> <my_concept2>, looking at viewer, masterpiece, best quality",
+    "1girl, <my_concept1> <my_concept2>, park, beautiful lighting, masterpiece, best quality",
+    "1girl, <my_concept1> <my_concept2>, portrait, masterpiece, best quality, high resolution",
+    "1girl, <my_concept1> <my_concept2>, neutral expression, masterpiece, best quality",
+]
+
+negative_prompt = (
+    "lowres, bad anatomy, bad hands, text, error, missing fingers, "
+    "extra digit, fewer digits, cropped, worst quality, low quality, "
+    "normal quality, jpeg artifacts, signature, watermark, blurry, ugly, deformed"
+)
+
+# --- Load model ---
+print("Loading base model...")
 pipe = StableDiffusionPipeline.from_pretrained(
     model_id, torch_dtype=torch.float16, safety_checker=None
 ).to("cuda")
 
-# 3. 将你的 LoRA "外挂" 打补丁到基础模型上
-print("正在加载 LoRA 权重...")
-patch_pipe(
-    pipe,
-    lora_path,
-    patch_text=True,  # 你的代码里用了 --train_text_encoder，所以这里要开
-    patch_ti=True,  # 你用了 PTI (文本反演)，这里也要开
-    patch_unet=True,
-)
+# Use DPM++ scheduler for better quality
+pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config)
 
-# 4. 设置你的提示词 (Prompt)
-# ⚠️ 注意：记得把 <my_concept1> 换成你 bat 脚本里设定的那个特殊词汇！
-prompt = (
-    "<my_concept1> <my_concept2>, two girls eating apples, masterpiece, best quality"
-)
+# --- Patch LoRA ---
+print(f"Loading LoRA from: {lora_path}")
+patch_pipe(pipe, lora_path, patch_text=True, patch_ti=True, patch_unet=True)
 
-# 5. 开始生成图像
-print("正在生成图像，请稍候...")
-image = pipe(
-    prompt, num_inference_steps=30, guidance_scale=7.5  # 生成步数  # 提示词相关性系数
-).images[0]
+# --- Generate ---
+for i, prompt in enumerate(prompts):
+    print(f"\n[{i+1}/{len(prompts)}] Generating: {prompt[:60]}...")
+    image = pipe(
+        prompt,
+        negative_prompt=negative_prompt,
+        num_inference_steps=40,
+        guidance_scale=7.5,
+    ).images[0]
+    save_path = output_dir / f"gen_{i+1:02d}.png"
+    image.save(save_path)
+    print(f"  Saved: {save_path}")
 
-# 6. 保存生成的图像
-image.save("model4_lora_result.png")
-print("生成完毕！快去左边文件夹看看 model3_lora_result.png 吧！")
+print(f"\nDone! {len(prompts)} images saved to {output_dir}/")
