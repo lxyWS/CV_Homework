@@ -13,7 +13,7 @@ from lora_diffusion import patch_pipe, tune_lora_scale
 # 1. 准备你的基础模型和刚刚训练好的 LoRA 路径
 model_id = "runwayml/stable-diffusion-v1-5"
 # ⚠️ 注意：请把下面的文件名换成你 outputs 文件夹里实际生成的文件名！
-lora_path = "./outputs/my_lora_model/final_lora.safetensors"
+lora_path = "./outputs/model8_manhera_object/final_lora.safetensors"
 
 # 2. 加载基础模型 (并顺手开启 fp16 加快生成速度和节省显存)
 print("正在加载基础模型...")
@@ -33,7 +33,9 @@ patch_pipe(
 
 # 4. 设置你的提示词 (Prompt)
 # ⚠️ 注意：记得把 <my_concept1> 换成你 bat 脚本里设定的那个特殊词汇！
-prompt = "a beautiful <my_concept1> in the snow, highly detailed, 4k resolution"
+prompt = (
+    "<my_concept1> <my_concept2>, two girls eating apples, masterpiece, best quality"
+)
 
 # 5. 开始生成图像
 print("正在生成图像，请稍候...")
@@ -42,5 +44,5 @@ image = pipe(
 ).images[0]
 
 # 6. 保存生成的图像
-image.save("my_first_lora_result.png")
-print("生成完毕！快去左边文件夹看看 my_first_lora_result.png 吧！")
+image.save("model4_lora_result.png")
+print("生成完毕！快去左边文件夹看看 model3_lora_result.png 吧！")
