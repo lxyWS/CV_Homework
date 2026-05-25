@@ -8,7 +8,7 @@ Metrics:
   - RMS Contrast     (dynamic range, higher = more contrast)
   - Color Richness   (saturation spread, higher = more vibrant)
   - Edge Density     (Canny edge ratio, higher = more detail lines)
-  - Fidelity         (SSIM vs training set, higher = more similar, optional)
+  - Fidelity         (CLIP cosine similarity vs training set, higher = more similar, optional)
 """
 
 import os
@@ -24,9 +24,9 @@ import numpy as np
 import cv2
 from PIL import Image
 from tqdm import tqdm
-from skimage.color import rgb2gray
 from skimage.feature import canny
-from skimage.metrics import structural_similarity as ssim
+import torch
+from transformers import CLIPModel, CLIPProcessor
 
 
 # ---------------------------------------------------------------------------
@@ -66,8 +66,8 @@ def edge_density(img_bgr: np.ndarray) -> float:
     return float(edges.mean())
 
 
-def pairwise_ssim_with_ref(generated_dir: Path, ref_dir: str, max_pairs: int = 20) -> float:
-    """Mean SSIM over random generated-ref pairs. Higher = more similar to training set."""
+def clip_fidelity_with_ref(generated_dir: Path, ref_dir: str, model_name: str = "openai/clip-vit-base-patch32") -> float:
+    """Mean CLIP cosine similarity between generated images and training set centroid."""
     gen_paths = [p for p in sorted(generated_dir.glob("*.*"))
                  if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
     ref_paths = [p for p in sorted(Path(ref_dir).glob("*.*"))
@@ -75,17 +75,29 @@ def pairwise_ssim_with_ref(generated_dir: Path, ref_dir: str, max_pairs: int = 2
     if not gen_paths or not ref_paths:
         return -1.0
 
-    rng = np.random.RandomState(42)
-    n = min(max_pairs, len(gen_paths), len(ref_paths))
-    gen_sample = rng.choice(gen_paths, n, replace=False)
-    ref_sample = rng.choice(ref_paths, n, replace=False)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model = CLIPModel.from_pretrained(model_name).to(device)
+    processor = CLIPProcessor.from_pretrained(model_name)
 
-    scores = []
-    for gp, rp in zip(gen_sample, ref_sample):
-        g = rgb2gray(np.array(Image.open(gp).convert("RGB").resize((256, 256))))
-        r = rgb2gray(np.array(Image.open(rp).convert("RGB").resize((256, 256))))
-        scores.append(ssim(g, r, data_range=1.0))
-    return float(np.mean(scores))
+    def _encode(paths, max_batch=32):
+        embeddings = []
+        for i in range(0, len(paths), max_batch):
+            batch = [Image.open(p).convert("RGB") for p in paths[i:i + max_batch]]
+            inputs = processor(images=batch, return_tensors="pt").to(device)
+            with torch.no_grad():
+                emb = model.get_image_features(**inputs)
+                emb = emb / emb.norm(dim=-1, keepdim=True)
+            embeddings.append(emb.cpu())
+        return torch.cat(embeddings, dim=0)
+
+    gen_emb = _encode(gen_paths)
+    ref_emb = _encode(ref_paths)
+
+    ref_centroid = ref_emb.mean(dim=0, keepdim=True)
+    ref_centroid = ref_centroid / ref_centroid.norm(dim=-1)
+
+    similarities = (gen_emb @ ref_centroid.T).squeeze(-1)
+    return float(similarities.mean().item())
 
 
 # ---------------------------------------------------------------------------
@@ -95,7 +107,7 @@ def pairwise_ssim_with_ref(generated_dir: Path, ref_dir: str, max_pairs: int = 2
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-i", "--images", type=str, required=True, help="Directory of generated images")
-    parser.add_argument("-r", "--ref", type=str, default=None, help="Training dataset directory (for SSIM fidelity)")
+    parser.add_argument("-r", "--ref", type=str, default=None, help="Training dataset directory (for CLIP fidelity)")
     parser.add_argument("-o", "--output", type=str, default="eval_report.json")
     args = parser.parse_args()
 
@@ -127,9 +139,9 @@ def main():
 
     # Fidelity (optional, requires --ref)
     if args.ref:
-        print("[6/6] Fidelity (SSIM to training set)...")
-        fid = pairwise_ssim_with_ref(img_dir, args.ref)
-        results["summary"]["ssim_fidelity_mean"] = round(fid, 4)
+        print("[6/6] Fidelity (CLIP cosine similarity to training set)...")
+        fid = clip_fidelity_with_ref(img_dir, args.ref)
+        results["summary"]["clip_fidelity_mean"] = round(fid, 4)
     else:
         print("[6/6] Skipping fidelity (no --ref)")
 
