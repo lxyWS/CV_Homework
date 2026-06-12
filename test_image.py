@@ -11,7 +11,7 @@ from lora_diffusion import patch_pipe
 # --- Config ---
 # model_id = "runwayml/stable-diffusion-v1-5"
 model_id = "hakurei/waifu-diffusion"
-lora_path = "./outputs/model10_waifu_object/final_lora.safetensors"
+lora_path = "./outputs/model14_waifu_style/final_lora.safetensors"
 output_dir = Path("./generated_images")
 output_dir.mkdir(exist_ok=True)
 
@@ -29,17 +29,32 @@ output_dir.mkdir(exist_ok=True)
 #     "<my_concept1> <my_concept2> with a neutral expression, masterpiece, best quality, 8k",
 # ]
 
+# object prompts
+# prompts = [
+#     "1girl, <my_concept1> <my_concept2>, masterpiece, best quality",
+#     "1girl, <my_concept1> <my_concept2>, smile, masterpiece, best quality, detailed eyes",
+#     "1girl, <my_concept1> <my_concept2>, standing, garden, masterpiece, best quality",
+#     "1girl, <my_concept1> <my_concept2>, sitting, chair, masterpiece, best quality",
+#     "1girl, <my_concept1> <my_concept2>, close-up, masterpiece, best quality, intricate details",
+#     "1girl, <my_concept1> <my_concept2>, school uniform, masterpiece, best quality",
+#     "1girl, <my_concept1> <my_concept2>, looking at viewer, masterpiece, best quality",
+#     "1girl, <my_concept1> <my_concept2>, park, beautiful lighting, masterpiece, best quality",
+#     "1girl, <my_concept1> <my_concept2>, portrait, masterpiece, best quality, high resolution",
+#     "1girl, <my_concept1> <my_concept2>, neutral expression, masterpiece, best quality",
+# ]
+
+# style prompts
 prompts = [
-    "1girl, <my_concept1> <my_concept2>, masterpiece, best quality",
-    "1girl, <my_concept1> <my_concept2>, smile, masterpiece, best quality, detailed eyes",
-    "1girl, <my_concept1> <my_concept2>, standing, garden, masterpiece, best quality",
-    "1girl, <my_concept1> <my_concept2>, sitting, chair, masterpiece, best quality",
-    "1girl, <my_concept1> <my_concept2>, close-up, masterpiece, best quality, intricate details",
-    "1girl, <my_concept1> <my_concept2>, school uniform, masterpiece, best quality",
-    "1girl, <my_concept1> <my_concept2>, looking at viewer, masterpiece, best quality",
-    "1girl, <my_concept1> <my_concept2>, park, beautiful lighting, masterpiece, best quality",
-    "1girl, <my_concept1> <my_concept2>, portrait, masterpiece, best quality, high resolution",
-    "1girl, <my_concept1> <my_concept2>, neutral expression, masterpiece, best quality",
+    "1girl, smile, in the style of <my_concept1> <my_concept2>, masterpiece, best quality",
+    "1girl, close-up, in the style of <my_concept1> <my_concept2>, masterpiece, best quality, detailed eyes",
+    "1girl, standing, garden, in the style of <my_concept1> <my_concept2>, masterpiece, best quality",
+    "1girl, sitting, chair, in the style of <my_concept1> <my_concept2>, masterpiece, best quality",
+    "1girl, close-up, portrait, in the style of <my_concept1> <my_concept2>, masterpiece, best quality, intricate details",
+    "1girl, school uniform, in the style of <my_concept1> <my_concept2>, masterpiece, best quality",
+    "1girl, looking at viewer, in the style of <my_concept1> <my_concept2>, masterpiece, best quality",
+    "1girl, park, beautiful lighting, in the style of <my_concept1> <my_concept2>, masterpiece, best quality",
+    "a landscape, painting, in the style of <my_concept1> <my_concept2>, masterpiece, best quality, high resolution",
+    "1girl, neutral expression, in the style of <my_concept1> <my_concept2>, masterpiece, best quality",
 ]
 
 negative_prompt = (
@@ -70,7 +85,7 @@ for i, prompt in enumerate(prompts):
         num_inference_steps=40,
         guidance_scale=7.5,
     ).images[0]
-    save_path = output_dir / f"gen_{i+1:02d}.png"
+    save_path = output_dir / f"gen_{i+21:02d}.png"
     image.save(save_path)
     print(f"  Saved: {save_path}")
 

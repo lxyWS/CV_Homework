@@ -1,10 +1,11 @@
 @echo off
 set HF_ENDPOINT=https://hf-mirror.com
 set HF_HOME=D:\HuggingFace_Cache
+set WANDB_MODE=offline
 @REM set MODEL_NAME="runwayml/stable-diffusion-v1-5"
 set MODEL_NAME="hakurei/waifu-diffusion"
 set INSTANCE_DIR="./data/Menhera-chan"
-set OUTPUT_DIR="./outputs/model10_waifu_object"
+set OUTPUT_DIR="./outputs/model14_waifu_style"
 
 lora_pti ^
   --pretrained_model_name_or_path=%MODEL_NAME% ^
@@ -22,15 +23,19 @@ lora_pti ^
   --lr_scheduler="linear" ^
   --lr_warmup_steps=0 ^
   --placeholder_tokens="<my_concept1>|<my_concept2>" ^
-  --use_template="object" ^
+  --use_template="style" ^
   --save_steps=500 ^
   --max_train_steps_ti=1000 ^
   --max_train_steps_tuning=2000 ^
   --perform_inversion=True ^
+  --cached_latents=False ^
   --clip_ti_decay ^
   --weight_decay_ti=0.000 ^
   --weight_decay_lora=0.001 ^
   --continue_inversion ^
   --continue_inversion_lr=1e-5 ^
   --device="cuda:0" ^
-  --lora_rank=8
+  --lora_rank=8 ^
+  --log_wandb ^
+  --wandb_project_name="lora_diffusion_report" ^
+  --wandb_entity="lxuy1999-shanghai"

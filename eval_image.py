@@ -28,10 +28,10 @@ from skimage.feature import canny
 import torch
 from transformers import CLIPModel, CLIPProcessor
 
-
 # ---------------------------------------------------------------------------
 # Metrics
 # ---------------------------------------------------------------------------
+
 
 def laplacian_sharpness(img_bgr: np.ndarray) -> float:
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
@@ -66,12 +66,20 @@ def edge_density(img_bgr: np.ndarray) -> float:
     return float(edges.mean())
 
 
-def clip_fidelity_with_ref(generated_dir: Path, ref_dir: str, model_name: str = "openai/clip-vit-base-patch32") -> float:
+def clip_fidelity_with_ref(
+    generated_dir: Path, ref_dir: str, model_name: str = "openai/clip-vit-base-patch32"
+) -> float:
     """Mean CLIP cosine similarity between generated images and training set centroid."""
-    gen_paths = [p for p in sorted(generated_dir.glob("*.*"))
-                 if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
-    ref_paths = [p for p in sorted(Path(ref_dir).glob("*.*"))
-                 if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
+    gen_paths = [
+        p
+        for p in sorted(generated_dir.glob("*.*"))
+        if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+    ]
+    ref_paths = [
+        p
+        for p in sorted(Path(ref_dir).glob("*.*"))
+        if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+    ]
     if not gen_paths or not ref_paths:
         return -1.0
 
@@ -82,7 +90,7 @@ def clip_fidelity_with_ref(generated_dir: Path, ref_dir: str, model_name: str = 
     def _encode(paths, max_batch=32):
         embeddings = []
         for i in range(0, len(paths), max_batch):
-            batch = [Image.open(p).convert("RGB") for p in paths[i:i + max_batch]]
+            batch = [Image.open(p).convert("RGB") for p in paths[i : i + max_batch]]
             inputs = processor(images=batch, return_tensors="pt").to(device)
             with torch.no_grad():
                 emb = model.get_image_features(**inputs)
@@ -104,11 +112,20 @@ def clip_fidelity_with_ref(generated_dir: Path, ref_dir: str, model_name: str = 
 # Main
 # ---------------------------------------------------------------------------
 
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("-i", "--images", type=str, required=True, help="Directory of generated images")
-    parser.add_argument("-r", "--ref", type=str, default=None, help="Training dataset directory (for CLIP fidelity)")
-    parser.add_argument("-o", "--output", type=str, default="eval_report.json")
+    parser.add_argument(
+        "-i", "--images", type=str, required=True, help="Directory of generated images"
+    )
+    parser.add_argument(
+        "-r",
+        "--ref",
+        type=str,
+        default=None,
+        help="Training dataset directory (for CLIP fidelity)",
+    )
+    parser.add_argument("-o", "--output", type=str, default="eval_report_for14.json")
     args = parser.parse_args()
 
     img_dir = Path(args.images)
@@ -153,14 +170,16 @@ def main():
     edge_vals = [edge_density(img) for img in images_bgr]
 
     for i, p in enumerate(valid_paths):
-        results["per_image"].append({
-            "image": str(p.name),
-            "sharpness": round(sharpness_vals[i], 2),
-            "entropy": round(entropy_vals[i], 4),
-            "rms_contrast": round(contrast_vals[i], 2),
-            "color_richness": round(color_vals[i], 2),
-            "edge_density": round(edge_vals[i], 5),
-        })
+        results["per_image"].append(
+            {
+                "image": str(p.name),
+                "sharpness": round(sharpness_vals[i], 2),
+                "entropy": round(entropy_vals[i], 4),
+                "rms_contrast": round(contrast_vals[i], 2),
+                "color_richness": round(color_vals[i], 2),
+                "edge_density": round(edge_vals[i], 5),
+            }
+        )
 
     print("\n" + "=" * 50)
     print("EVALUATION SUMMARY")
